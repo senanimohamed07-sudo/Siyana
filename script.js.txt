@@ -1,0 +1,351 @@
+script.js
+// ============================================
+// تطبيق تواصل المجموعة
+// ============================================
+
+const MEMBERS = ['حميد', 'سليم', 'محمد', 'سمير', 'صابر', 'نوري', 'حكيم'];
+
+let currentUrgency = 'normal';
+let mediaRecorder = null;
+let audioChunks = [];
+let isRecording = false;
+let recordingStartTime = null;
+let recordingInterval = null;
+
+const urgentBtn = document.getElementById('urgentBtn');
+const normalBtn = document.getElementById('normalBtn');
+const messageInput = document.getElementById('messageInput');
+const sendTextBtn = document.getElementById('sendTextBtn');
+const recordVoiceBtn = document.getElementById('recordVoiceBtn');
+const saveDraftBtn = document.getElementById('saveDraftBtn');
+const sendDraftBtn = document.getElementById('sendDraftBtn');
+const deleteDraftBtn = document.getElementById('deleteDraftBtn');
+const draftIndicator = document.getElementById('draftIndicator');
+const recorderPanel = document.getElementById('recorderPanel');
+const stopRecordingBtn = document.getElementById('stopRecordingBtn');
+const recordingTimeSpan = document.getElementById('recordingTime');
+const messagesList = document.getElementById('messagesList');
+const clearAllBtn = document.getElementById('clearAllBtn');
+const charCount = document.getElementById('charCount');
+const notification = document.getElementById('notification');
+
+function saveMessages(messages) {
+    localStorage.setItem('groupMessages', JSON.stringify(messages));
+}
+
+function getMessages() {
+    const stored = localStorage.getItem('groupMessages');
+    return stored ? JSON.parse(stored) : [];
+}
+
+function addMessage(messageData) {
+    const messages = getMessages();
+    messages.push({
+        ...messageData,
+        id: Date.now(),
+        timestamp: new Date().toISOString()
+    });
+    saveMessages(messages);
+    displayMessages();
+    showNotification(messageData);
+    playNotificationSound();
+}
+
+function clearAllMessages() {
+    if (confirm('⚠️ هل أنت متأكد من حذف جميع الرسائل؟')) {
+        saveMessages([]);
+        displayMessages();
+        showNotification('🗑️ تم حذف جميع الرسائل', false);
+    }
+}
+
+function displayMessages() {
+    const messages = getMessages();
+    
+    if (messages.length === 0) {
+        messagesList.innerHTML = `
+            <div class="empty-state">
+                <div class="empty-icon">💬</div>
+                <p>لا توجد رسائل بعد</p>
+                <small>أرسل أول رسالة للمجموعة</small>
+            </div>
+        `;
+        return;
+    }
+    
+    const reversedMessages = [...messages].reverse();
+    
+    messagesList.innerHTML = reversedMessages.map(msg => {
+        const urgencyClass = msg.urgency === 'urgent' ? 'urgent-card' : 'normal-card';
+        const urgencyIcon = msg.urgency === 'urgent' ? '🔴' : '🟢';
+        const urgencyText = msg.urgency === 'urgent' ? 'مستعجل' : 'غير مستعجل';
+        const senderClass = msg.urgency === 'urgent' ? 'urgent' : 'normal';
+        
+        const date = new Date(msg.timestamp);
+        const formattedTime = `${date.toLocaleDateString('ar-EG')} ${date.toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' })}`;
+        
+        let contentHtml = '';
+        if (msg.type === 'text') {
+            contentHtml = `<div class="message-content-card">✍️ ${escapeHtml(msg.content)}</div>`;
+        } else if (msg.type === 'audio') {
+            contentHtml = `
+                <div class="message-content-card">
+                    🎙️ رسالة صوتية
+                    <audio class="audio-player" controls src="${msg.content}"></audio>
+                </div>
+            `;
+        }
+        
+        return `
+            <div class="message-card ${urgencyClass}" data-id="${msg.id}">
+                <div class="message-header-card">
+                    <span class="sender-name ${senderClass}">
+                        ${urgencyIcon} ${msg.sender} 
+                        <small style="font-size: 10px; background: #eee; padding: 2px 8px; border-radius: 20px;">${urgencyText}</small>
+                    </span>
+                    <span class="message-time">${formattedTime}</span>
+                </div>
+                ${contentHtml}
+            </div>
+        `;
+    }).join('');
+    
+    const messagesSection = document.querySelector('.messages-section');
+    if (messagesSection) {
+        messagesSection.scrollTop = messagesSection.scrollHeight;
+    }
+}
+
+function escapeHtml(text) {
+    const div = document.createElement('div');
+    div.textContent = text;
+    return div.innerHTML;
+}
+
+function showNotification(data, isMessage = true) {
+    let messageText = '';
+    let isUrgent = false;
+    
+    if (isMessage) {
+        if (data.urgency === 'urgent') {
+            messageText = `🔴 رسالة مستعجلة من ${data.sender}`;
+            isUrgent = true;
+        } else {
+            messageText = `🟢 رسالة جديدة من ${data.sender}`;
+        }
+    } else {
+        messageText = data;
+    }
+    
+    notification.textContent = messageText;
+    notification.className = `notification ${isUrgent ? 'urgent-notif' : ''}`;
+    notification.classList.add('show');
+    
+    setTimeout(() => {
+        notification.classList.remove('show');
+    }, 3000);
+    
+    if (Notification.permission === 'granted' && isMessage) {
+        new Notification('📱 تواصل المجموعة', {
+            body: messageText,
+            icon: 'https://img.icons8.com/color/96/whatsapp--v1.png'
+        });
+    } else if (Notification.permission !== 'denied') {
+        Notification.requestPermission();
+    }
+}
+
+function playNotificationSound() {
+    try {
+        const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+        const oscillator = audioContext.createOscillator();
+        const gainNode = audioContext.createGain();
+        
+        oscillator.connect(gainNode);
+        gainNode.connect(audioContext.destination);
+        
+        oscillator.frequency.value = 880;
+        gainNode.gain.value = 0.2;
+        
+        oscillator.start();
+        gainNode.gain.exponentialRampToValueAtTime(0.00001, audioContext.currentTime + 1);
+        oscillator.stop(audioContext.currentTime + 1);
+    } catch(e) {
+        console.log('صوت الإشعار غير مدعوم');
+    }
+}
+
+function getRandomSender() {
+    return MEMBERS[Math.floor(Math.random() * MEMBERS.length)];
+}
+
+function sendTextMessage() {
+    const text = messageInput.value.trim();
+    if (!text) {
+        showNotification('✏️ الرجاء كتابة رسالة أولاً', false);
+        return;
+    }
+    
+    addMessage({
+        type: 'text',
+        content: text,
+        urgency: currentUrgency,
+        sender: getRandomSender()
+    });
+    
+    messageInput.value = '';
+    updateCharCount();
+    showNotification('✅ تم إرسال الرسالة', false);
+}
+
+async function startRecording() {
+    try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        mediaRecorder = new MediaRecorder(stream);
+        audioChunks = [];
+        
+        mediaRecorder.ondataavailable = (event) => {
+            audioChunks.push(event.data);
+        };
+        
+        mediaRecorder.onstop = () => {
+            const audioBlob = new Blob(audioChunks, { type: 'audio/webm' });
+            const audioUrl = URL.createObjectURL(audioBlob);
+            
+            addMessage({
+                type: 'audio',
+                content: audioUrl,
+                urgency: currentUrgency,
+                sender: getRandomSender()
+            });
+            
+            stream.getTracks().forEach(track => track.stop());
+            recorderPanel.style.display = 'none';
+            isRecording = false;
+            if (recordingInterval) clearInterval(recordingInterval);
+        };
+        
+        mediaRecorder.start();
+        isRecording = true;
+        recordingStartTime = Date.now();
+        recorderPanel.style.display = 'block';
+        
+        recordingInterval = setInterval(() => {
+            if (isRecording) {
+                const elapsed = Math.floor((Date.now() - recordingStartTime) / 1000);
+                const minutes = Math.floor(elapsed / 60);
+                const seconds = elapsed % 60;
+                recordingTimeSpan.textContent = `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+            }
+        }, 1000);
+        
+    } catch (error) {
+        console.error('خطأ في التسجيل:', error);
+        showNotification('🎙️ لا يمكن الوصول إلى الميكروفون. تأكد من الإذن.', false);
+    }
+}
+
+function stopRecording() {
+    if (mediaRecorder && mediaRecorder.state === 'recording') {
+        mediaRecorder.stop();
+    }
+}
+
+function saveDraft() {
+    const text = messageInput.value.trim();
+    if (!text) {
+        showNotification('📝 لا يوجد نص لحفظه كمسودة', false);
+        return;
+    }
+    
+    localStorage.setItem('messageDraft', text);
+    draftIndicator.style.display = 'flex';
+    showNotification('💾 تم حفظ المسودة', false);
+}
+
+function loadDraft() {
+    const draft = localStorage.getItem('messageDraft');
+    if (draft) {
+        messageInput.value = draft;
+        updateCharCount();
+        draftIndicator.style.display = 'flex';
+    }
+}
+
+function sendDraft() {
+    const draft = localStorage.getItem('messageDraft');
+    if (draft && draft.trim()) {
+        messageInput.value = draft;
+        sendTextMessage();
+        deleteDraft();
+    }
+}
+
+function deleteDraft() {
+    localStorage.removeItem('messageDraft');
+    draftIndicator.style.display = 'none';
+    showNotification('🗑️ تم حذف المسودة', false);
+}
+
+function updateCharCount() {
+    const count = messageInput.value.length;
+    charCount.textContent = `${count} / 500`;
+    charCount.style.color = count > 450 ? '#dc3545' : '#888';
+}
+
+urgentBtn.addEventListener('click', () => {
+    currentUrgency = 'urgent';
+    urgentBtn.classList.add('active');
+    normalBtn.classList.remove('active');
+    showNotification('🔴 تم التحديد: وضع مستعجل', false);
+});
+
+normalBtn.addEventListener('click', () => {
+    currentUrgency = 'normal';
+    normalBtn.classList.add('active');
+    urgentBtn.classList.remove('active');
+    showNotification('🟢 تم التحديد: وضع غير مستعجل', false);
+});
+
+sendTextBtn.addEventListener('click', sendTextMessage);
+
+recordVoiceBtn.addEventListener('click', () => {
+    if (!isRecording) {
+        startRecording();
+    } else {
+        stopRecording();
+    }
+});
+
+if (stopRecordingBtn) stopRecordingBtn.addEventListener('click', stopRecording);
+if (saveDraftBtn) saveDraftBtn.addEventListener('click', saveDraft);
+if (sendDraftBtn) sendDraftBtn.addEventListener('click', sendDraft);
+if (deleteDraftBtn) deleteDraftBtn.addEventListener('click', deleteDraft);
+if (clearAllBtn) clearAllBtn.addEventListener('click', clearAllMessages);
+
+messageInput.addEventListener('input', updateCharCount);
+
+messageInput.addEventListener('keydown', (e) => {
+    if (e.ctrlKey && e.key === 'Enter') {
+        sendTextMessage();
+    }
+});
+
+let lastMessageCount = 0;
+setInterval(() => {
+    const currentMessages = getMessages();
+    if (currentMessages.length !== lastMessageCount) {
+        displayMessages();
+        lastMessageCount = currentMessages.length;
+    }
+}, 2000);
+
+function init() {
+    displayMessages();
+    loadDraft();
+    updateCharCount();
+    normalBtn.classList.add('active');
+    console.log('✅ التطبيق جاهز للاستخدام');
+}
+
+init();

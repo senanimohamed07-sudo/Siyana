@@ -1,0 +1,105 @@
+index.html 
+<!DOCTYPE html>
+<html dir="rtl" lang="ar">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="theme-color" content="#667eea">
+    <title>تواصل المجموعة | تطبيق الحلقة</title>
+    <link rel="stylesheet" href="style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
+</head>
+<body>
+    <div class="app-container">
+        <!-- الشريط العلوي -->
+        <div class="status-bar">
+            <span class="time">12:30</span>
+            <span class="battery">🔋 100%</span>
+        </div>
+        
+        <!-- رأس التطبيق -->
+        <header class="app-header">
+            <div class="header-content">
+                <div class="menu-icon">☰</div>
+                <h1>📱 تواصل <span>المجموعة</span></h1>
+                <div class="settings-icon">⚙️</div>
+            </div>
+            <div class="members-badge">
+                👥 حميد • سليم • محمد • سمير • صابر • نوري • حكيم
+            </div>
+        </header>
+
+        <!-- أزرار الاستعجال -->
+        <div class="urgency-section">
+            <div class="urgency-title">⚡ درجة الاستعجال</div>
+            <div class="urgency-buttons">
+                <button id="urgentBtn" class="urgency-btn urgent">
+                    <span>🔴</span> مستعجل
+                </button>
+                <button id="normalBtn" class="urgency-btn normal active">
+                    <span>🟢</span> غير مستعجل
+                </button>
+            </div>
+        </div>
+
+        <!-- منطقة إنشاء الرسالة -->
+        <div class="compose-section">
+            <div class="compose-header">
+                <span>✏️ رسالة جديدة</span>
+                <span id="charCount">0 / 500</span>
+            </div>
+            <textarea id="messageInput" class="message-input" placeholder="اكتب رسالتك هنا..." maxlength="500" rows="3"></textarea>
+            
+            <div class="action-buttons">
+                <button id="sendTextBtn" class="action-btn send-btn">
+                    <span>📨</span> إرسال نص
+                </button>
+                <button id="recordVoiceBtn" class="action-btn record-btn">
+                    <span>🎙️</span> تسجيل صوتي
+                </button>
+                <button id="saveDraftBtn" class="action-btn draft-btn">
+                    <span>💾</span> حفظ مسودة
+                </button>
+            </div>
+            
+            <!-- زر إرسال المسودة المحفوظة -->
+            <div id="draftIndicator" class="draft-indicator" style="display: none;">
+                📝 لديك رسالة محفوظة 
+                <button id="sendDraftBtn" class="send-draft-btn">إرسال الآن</button>
+                <button id="deleteDraftBtn" class="delete-draft-btn">حذف</button>
+            </div>
+        </div>
+
+        <!-- قسم المسجل الصوتي -->
+        <div id="recorderPanel" class="recorder-panel" style="display: none;">
+            <div class="recorder-header">
+                <span>🎙️ جاري التسجيل</span>
+                <span id="recordingTime">00:00</span>
+            </div>
+            <div class="wave-animation">
+                <span></span><span></span><span></span><span></span><span></span>
+            </div>
+            <button id="stopRecordingBtn" class="stop-recording-btn">⏹️ إيقاف التسجيل</button>
+        </div>
+
+        <!-- قائمة الرسائل -->
+        <div class="messages-section">
+            <div class="messages-header">
+                <h3>📨 الرسائل الواردة</h3>
+                <button id="clearAllBtn" class="clear-btn" title="مسح الكل">🗑️ مسح الكل</button>
+            </div>
+            <div id="messagesList" class="messages-list">
+                <div class="empty-state">
+                    <div class="empty-icon">💬</div>
+                    <p>لا توجد رسائل بعد</p>
+                    <small>أرسل أول رسالة للمجموعة</small>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="notification" class="notification"></div>
+
+    <script src="script.js"></script>
+</body>
+</html>
